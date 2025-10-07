@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug - Movie Booking System</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ccc; border-radius: 5px; }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 3px; overflow-x: auto; }
+        input { padding: 8px; margin: 5px; width: 200px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Movie Booking System - Debug Page</h1>
+        
+        <div class="test-section">
+            <h2>1. Backend Connection Test</h2>
+            <button onclick="testBackendConnection()">Test Backend Connection</button>
+            <div id="backendResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>2. Registration Test</h2>
+            <input type="text" id="regUsername" placeholder="Username" value="debug_user">
+            <input type="email" id="regEmail" placeholder="Email" value="debug@example.com">
+            <input type="password" id="regPassword" placeholder="Password" value="debugpass123">
+            <input type="password" id="regPasswordConfirm" placeholder="Confirm Password" value="debugpass123">
+            <br>
+            <button onclick="testRegistration()">Test Registration</button>
+            <div id="regResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>3. Login Test</h2>
+            <input type="text" id="loginUsername" placeholder="Username" value="testuser">
+            <input type="password" id="loginPassword" placeholder="Password" value="testpass123">
+            <br>
+            <button onclick="testLogin()">Test Login</button>
+            <div id="loginResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>4. Movies API Test (Requires Login)</h2>
+            <button onclick="testMoviesAPI()">Test Movies API</button>
+            <div id="moviesResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>5. Current Token</h2>
+            <button onclick="showCurrentToken()">Show Current Token</button>
+            <div id="tokenResult"></div>
+        </div>
+
+        <div class="test-section">
+            <h2>6. Clear Storage</h2>
+            <button onclick="clearStorage()">Clear localStorage</button>
+            <div id="clearResult"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api';
+        let currentToken = localStorage.getItem('token');
+
+        function log(elementId, message, isError = false) {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<pre class="${isError ? 'error' : 'success'}">${message}</pre>`;
+        }
+
+        async function testBackendConnection() {
+            try {
+                const response = await fetch(`${API_BASE}/movies/`);
+                const text = await response.text();
+                
+                if (response.status === 401) {
+                    log('backendResult', '✅ Backend is running!\nStatus: 401 (Unauthorized - Expected)\nResponse: ' + text, false);
+                } else {
+                    log('backendResult', `✅ Backend is running!\nStatus: ${response.status}\nResponse: ${text}`, false);
+                }
+            } catch (error) {
+                log('backendResult', `❌ Backend connection failed!\nError: ${error.message}\n\nPossible issues:\n1. Django server not running on port 8000\n2. CORS issues\n3. Network connectivity`, true);
+            }
+        }
+
+        async function testRegistration() {
+            const username = document.getElementById('regUsername').value;
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+            const passwordConfirm = document.getElementById('regPasswordConfirm').value;
+
+            try {
+                const response = await fetch(`${API_BASE}/signup/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, email, password, password_confirm: passwordConfirm })
+                });
+
+                const data = await response.text();
+                
+                if (response.ok) {
+                    log('regResult', `✅ Registration successful!\nStatus: ${response.status}\nResponse: ${data}`, false);
+                } else {
+                    log('regResult', `❌ Registration failed!\nStatus: ${response.status}\nResponse: ${data}`, true);
+                }
+            } catch (error) {
+                log('regResult', `❌ Registration error!\nError: ${error.message}`, true);
+            }
+        }
+
+        async function testLogin() {
+            const username = document.getElementById('loginUsername').value;
+            const password = document.getElementById('loginPassword').value;
+
+            try {
+                const response = await fetch(`${API_BASE}/login/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await response.text();
+                
+                if (response.ok) {
+                    const jsonData = JSON.parse(data);
+                    currentToken = jsonData.access;
+                    localStorage.setItem('token', currentToken);
+                    log('loginResult', `✅ Login successful!\nStatus: ${response.status}\nAccess Token: ${currentToken.substring(0, 50)}...`, false);
+                } else {
+                    log('loginResult', `❌ Login failed!\nStatus: ${response.status}\nResponse: ${data}`, true);
+                }
+            } catch (error) {
+                log('loginResult', `❌ Login error!\nError: ${error.message}`, true);
+            }
+        }
+
+        async function testMoviesAPI() {
+            if (!currentToken) {
+                log('moviesResult', '❌ No token found! Please login first.', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/movies/`, {
+                    headers: { 'Authorization': `Bearer ${currentToken}` }
+                });
+
+                const data = await response.text();
+                
+                if (response.ok) {
+                    const jsonData = JSON.parse(data);
+                    log('moviesResult', `✅ Movies API working!\nStatus: ${response.status}\nMovies count: ${jsonData.count}\nFirst movie: ${jsonData.results[0]?.title || 'None'}`, false);
+                } else {
+                    log('moviesResult', `❌ Movies API failed!\nStatus: ${response.status}\nResponse: ${data}`, true);
+                }
+            } catch (error) {
+                log('moviesResult', `❌ Movies API error!\nError: ${error.message}`, true);
+            }
+        }
+
+        function showCurrentToken() {
+            const token = localStorage.getItem('token');
+            if (token) {
+                log('tokenResult', `Current token: ${token}`, false);
+            } else {
+                log('tokenResult', 'No token found in localStorage', true);
+            }
+        }
+
+        function clearStorage() {
+            localStorage.clear();
+            currentToken = null;
+            log('clearResult', '✅ localStorage cleared!', false);
+        }
+
+        // Auto-test backend connection on page load
+        window.onload = function() {
+            testBackendConnection();
+        };
+    </script>
+</body>
+</html>
